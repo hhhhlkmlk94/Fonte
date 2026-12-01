@@ -101,7 +101,7 @@ fun DetailScreen(id: String, nav: Navigator) {
         topBar = {
             Bar("", onBack = nav::back) {
                 IconButton(onClick = { openLink(context, t.latest?.page ?: t.source.webUrl) }) {
-                    Icon(Icons.OpenInNew, contentDescription = "Open the source page")
+                    Icon(Icons.OpenInNew, contentDescription = "打开来源页面")
                 }
             }
         },
@@ -118,38 +118,38 @@ fun DetailScreen(id: String, nav: Navigator) {
             t.problem?.let { error ->
                 item {
                     GroupItem(0, 1, Modifier.padding(top = 16.dp)) {
-                        ItemRow("Last problem", error, subtitleColor = MaterialTheme.colorScheme.error, subtitleLines = 4)
+                        ItemRow("最近错误", error, subtitleColor = MaterialTheme.colorScheme.error, subtitleLines = 4)
                     }
                 }
             }
 
-            item { SectionTitle("Version") }
+            item { SectionTitle("版本信息") }
             item {
                 val latest = t.latest
                 val installed = row.installed
                 val items = buildList {
-                    add("Installed" to (installed?.let { "${it.versionName} (${it.versionCode})" } ?: "Not installed"))
-                    add("Latest" to (latest?.let { r -> r.version + (r.date?.let { " · " + ago(it) } ?: "") } ?: if (t.checkedAt == 0L) "Not checked yet" else "Not found"))
-                    add("Source" to "${t.source.label} · ${t.source.path}")
-                    add("Checked" to if (t.checkedAt > 0) ago(t.checkedAt) else "Never")
+                    add("已安装" to (installed?.let { "${it.versionName} (${it.versionCode})" } ?: "未安装"))
+                    add("最新版本" to (latest?.let { r -> r.version + (r.date?.let { " · " + ago(it) } ?: "") } ?: if (t.checkedAt == 0L) "尚未检查" else "未找到"))
+                    add("来源" to "${t.source.label} · ${t.source.path}")
+                    add("检查时间" to if (t.checkedAt > 0) ago(t.checkedAt) else "从未检查")
                 }
                 Column {
                     items.forEachIndexed { i, (k, v) ->
-                        GroupItem(i, items.size) { ItemRow(k, v) { if (k == "Checked") CheckNow(id, snackbar) } }
+                        GroupItem(i, items.size) { ItemRow(k, v) { if (k == "检查时间") CheckNow(id, snackbar) } }
                     }
                 }
             }
 
             val notes = t.latest?.notes.orEmpty()
             if (notes.isNotEmpty()) {
-                item { SectionTitle("What's new") }
+                item { SectionTitle("更新日志") }
                 item {
                     // Only a cut text opens. The click label tells TalkBack what a tap does.
                     var cut by remember(notes) { mutableStateOf(false) }
                     val opens = cut || allNotes
                     GroupItem(
                         0, 1,
-                        if (opens) Modifier.semantics { onClick(if (allNotes) "Collapse" else "Expand") { allNotes = !allNotes; true } } else Modifier,
+                        if (opens) Modifier.semantics { onClick(if (allNotes) "收起" else "展开") { allNotes = !allNotes; true } } else Modifier,
                         onClick = if (opens) ({ allNotes = !allNotes }) else null,
                     ) {
                         Text(
@@ -165,32 +165,32 @@ fun DetailScreen(id: String, nav: Navigator) {
             }
 
             // The app scope: the check after an option change runs on when the screen goes.
-            item { SectionTitle("Options") }
+            item { SectionTitle("选项") }
             item {
                 // An F-Droid repo gives the APK for this device: there is no file name to choose by.
                 val filters = t.source.packageName == null
                 val count = if (filters) 3 else 2
                 Column {
-                    SwitchItem(0, count, "Include pre-releases", t.prerelease, { v -> app.scope.launch { app.library.setOptions(id, v, t.apkFilter, t.autoUpdate) } })
+                    SwitchItem(0, count, "包含预发布版", t.prerelease, { v -> app.scope.launch { app.library.setOptions(id, v, t.apkFilter, t.autoUpdate) } })
                     SwitchItem(
-                        1, count, "Update automatically", t.autoUpdate,
+                        1, count, "自动更新", t.autoUpdate,
                         { v -> app.scope.launch { app.library.setOptions(id, t.prerelease, t.apkFilter, v) } },
-                        subtitle = "In the background, when the app is not in use",
+                        subtitle = "在后台且应用未使用时自动更新",
                     )
                     if (filters) GroupItem(2, count, onClick = { editingFilter = true }) {
-                        ItemRow("APK name filter", t.apkFilter.ifEmpty { "Automatic: the build for this device" })
+                        ItemRow("APK 文件名筛选", t.apkFilter.ifEmpty { "自动：匹配当前设备的构建" })
                     }
                 }
             }
 
-            item { SectionTitle("Security") }
+            item { SectionTitle("安全信息") }
             item { Security(row, onReset = { resettingPin = true }) }
 
             // Fonte's own entry stays: it is how Fonte updates itself.
             if (!Library.isSelf(t)) item {
                 Row(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalArrangement = Arrangement.Center) {
                     TextButton(onClick = { removing = true }) {
-                        Text("Remove from Fonte", color = MaterialTheme.colorScheme.error)
+                        Text("从 Fonte 中移除", color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -204,30 +204,29 @@ fun DetailScreen(id: String, nav: Navigator) {
     if (resettingPin) {
         AlertDialog(
             onDismissRequest = { resettingPin = false },
-            title = { Text("Forget the certificate?") },
+            title = { Text("重置已固定的证书？") },
             text = {
                 Text(
-                    "Fonte then accepts the signing key of the next APK it installs. Do this only when the developer " +
-                        "announced a new key and the app is not installed.",
+                    "重置后，Fonte 将信任下次安装 APK 时所使用的签名密钥。请仅在开发者已公告更换密钥且本机尚未安装该应用时执行此操作。",
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     resettingPin = false
                     app.library.resetPin(id)
-                }) { Text("Forget") }
+                }) { Text("重置") }
             },
-            dismissButton = { TextButton(onClick = { resettingPin = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { resettingPin = false }) { Text("取消") } },
         )
     }
     if (removing) {
         var uninstall by rememberSaveable { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { removing = false },
-            title = { Text("Remove ${t.name}?") },
+            title = { Text("移除 ${t.name}？") },
             text = {
                 Column {
-                    Text("Fonte stops checking this app and forgets its pinned certificate and options.")
+                    Text("Fonte 将停止检查此应用，并清除其固定的签名证书与配置。")
                     if (row.installed != null) {
                         // One tap target and one TalkBack stop for the label and the box.
                         // With onCheckedChange = null the box loses its 48 dp size. The padding and the gap keep the old layout.
@@ -237,7 +236,7 @@ fun DetailScreen(id: String, nav: Navigator) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Checkbox(checked = uninstall, onCheckedChange = null)
-                            Text("Also uninstall the app")
+                            Text("同时卸载此应用")
                         }
                     }
                 }
@@ -251,15 +250,15 @@ fun DetailScreen(id: String, nav: Navigator) {
                         runCatching { context.startActivity(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null))) }
                     }
                     app.library.remove(id)
-                }) { Text("Remove") }
+                }) { Text("移除") }
             },
-            dismissButton = { TextButton(onClick = { removing = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { removing = false }) { Text("取消") } },
         )
     }
 }
 
 private fun ago(time: Long): String =
-    if (System.currentTimeMillis() - time < DateUtils.MINUTE_IN_MILLIS) "Just now" else DateUtils.getRelativeTimeSpanString(time).toString()
+    if (System.currentTimeMillis() - time < DateUtils.MINUTE_IN_MILLIS) "刚刚" else DateUtils.getRelativeTimeSpanString(time).toString()
 
 @Composable
 private fun Header(row: Row) {
@@ -286,13 +285,13 @@ private fun CheckNow(id: String, snackbar: SnackbarHostState) {
     var busy by remember { mutableStateOf(false) }
     TextButton(enabled = !busy, onClick = {
         if (context.getSystemService(ConnectivityManager::class.java).activeNetwork == null) {
-            scope.launch { snackbar.showSnackbar("No network") }
+            scope.launch { snackbar.showSnackbar("无网络连接") }
         } else {
             busy = true
             // The app scope: the check runs on when the screen goes.
             context.app.scope.launch { try { context.app.library.check(id) } finally { busy = false } }
         }
-    }) { Text("Check now") }
+    }) { Text("立即检查") }
 }
 
 @Composable
@@ -341,24 +340,24 @@ private fun Actions(row: Row) {
                     onClick = { haptic.confirm(); app.installer.start(t.id) },
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f).height(56.dp),
-                ) { Text("Update to ${latest.version}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                ) { Text("更新至 ${latest.version}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 installed == null && latest != null -> Button(
                     onClick = { haptic.confirm(); app.installer.start(t.id) },
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f).height(56.dp),
-                ) { Text("Install ${latest.version}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                ) { Text("安装 ${latest.version}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 launch != null -> FilledTonalButton(
                     onClick = { runCatching { context.startActivity(launch) } },
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f).height(56.dp),
-                ) { Text("Open") }
+                ) { Text("打开") }
             }
             if (installed != null) {
                 OutlinedButton(
                     onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", installed.pkg, null))) } },
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.height(56.dp),
-                ) { Text("Uninstall") }
+                ) { Text("卸载") }
             }
         }
     }
@@ -378,19 +377,19 @@ private fun Security(row: Row, onReset: () -> Unit) {
     Column {
         GroupItem(0, count) {
             ItemRow(
-                "Signing certificate (SHA-256)",
+                "签名证书 (SHA-256)",
                 cert?.split(',')?.joinToString("\n\n") { c -> c.uppercase().chunked(16).joinToString("\n") { it.chunked(2).joinToString(":") } }
-                    ?: "Pinned at the first install",
+                    ?: "将在首次安装时固定",
                 subtitleLines = 8,
                 mono = cert != null,
             ) {
-                if (cert != null) IconButton(onClick = { copy(context, "Certificate", cert) }) { Icon(Icons.Copy, contentDescription = "Copy") }
+                if (cert != null) IconButton(onClick = { copy(context, "签名证书", cert) }) { Icon(Icons.Copy, contentDescription = "复制") }
             }
         }
-        if (row.installed != null) GroupItem(1, count) { ItemRow("Installed by", installer ?: "Unknown") }
+        if (row.installed != null) GroupItem(1, count) { ItemRow("安装来源", installer ?: "未知") }
         if (cert != null) {
             GroupItem(count - 1, count, onClick = onReset) {
-                ItemRow("Forget the certificate", "Only after a key change that the developer announced")
+                ItemRow("重置签名证书", "仅在开发者公告更换签名密钥后使用")
             }
         }
     }
@@ -402,10 +401,10 @@ private fun FilterDialog(current: String, onDismiss: () -> Unit, onSave: (String
     val usable = remember(value) { Apks.usable(value) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("APK name filter") },
+        title = { Text("APK 文件名筛选") },
         text = {
             Column {
-                Text("A regular expression that the APK's file name must match. ! in front: names that must not match. Empty: automatic.")
+                Text("用于匹配 APK 文件名的正则表达式。在开头加 ! 表示排除匹配的名称；留空则自动选择。")
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = value,
@@ -418,8 +417,8 @@ private fun FilterDialog(current: String, onDismiss: () -> Unit, onSave: (String
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(value) }, enabled = usable) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onSave(value) }, enabled = usable) { Text("保存") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     )
 }
 

@@ -106,8 +106,8 @@ object Sources {
         val parsed = when (val p = Links.parse(text, hint)) {
             is Links.Parsed.Known -> return p.source
             is Links.Parsed.Probe -> p
-            is Links.Parsed.Choose -> throw IOException("Choose an app of this repo")
-            null -> throw IOException("Not a GitHub, GitLab, Codeberg, Forgejo, F-Droid, IzzyOnDroid or F-Droid repo link")
+            is Links.Parsed.Choose -> throw IOException("请选择此仓库中的一个应用")
+            null -> throw IOException("不是有效的 GitHub、GitLab、Codeberg、Forgejo、F-Droid、IzzyOnDroid 或 F-Droid 仓库链接")
         }
         var failure: IOException? = null
         suspend fun probe(url: String, field: String): Boolean = try {
@@ -123,7 +123,7 @@ object Sources {
         Links.gitlab(parsed.host, parsed.segments)?.source?.let {
             if (probe("https://${it.host}/api/v4/projects/${encode(it.path)}", "path_with_namespace")) return it
         }
-        throw failure ?: IOException("${parsed.host} runs no GitLab, Forgejo or Gitea that Fonte can read. For an F-Droid repo, use its link with the fingerprint.")
+        throw failure ?: IOException("${parsed.host} 未运行 Fonte 可识别的 GitLab、Forgejo 或 Gitea 服务。如果是 F-Droid 仓库，请使用附带指纹的链接。")
     }
 
     /** The stored ETag, sent back as If-None-Match. A source can give each phone its own ETag and so link its checks. */
@@ -135,11 +135,11 @@ object Sources {
 
     fun fail(r: Http.Response, source: String): Nothing = throw IOException(
         when (r.code) {
-            404 -> "Not found on $source"
-            401 -> "$source needs a sign-in, which Fonte does not support"
-            403, 429 -> "$source refused the request (HTTP ${r.code})"
-            in 500..599 -> "$source is unavailable (HTTP ${r.code})"
-            else -> "$source answered HTTP ${r.code}"
+            404 -> "在 $source 上未找到"
+            401 -> "$source 需要登录，Fonte 不支持此操作"
+            403, 429 -> "$source 拒绝了请求（HTTP ${r.code}）"
+            in 500..599 -> "$source 服务暂时不可用（HTTP ${r.code}）"
+            else -> "$source 返回 HTTP ${r.code}"
         },
     )
 }

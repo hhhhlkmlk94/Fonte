@@ -68,29 +68,28 @@ fun TokenSheet(isSet: Boolean, onDismiss: () -> Unit, onSave: (String?) -> Unit)
     // A secret: no screenshot and no picture in the recent apps.
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, properties = ModalBottomSheetProperties(securePolicy = SecureFlagPolicy.SecureOn)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).imePadding()) {
-            Text("GitHub token", style = MaterialTheme.typography.headlineSmall)
+            Text("GitHub 令牌", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Optional. With a token, GitHub allows 5,000 requests an hour instead of 60; each check of an app is " +
-                    "one. Apps in private repositories need a token.",
+                "可选配置。配置令牌后，GitHub 每小时允许 5,000 次请求（未配置为 60 次）；每次检查单个应用消耗 1 次。私有仓库必须配置令牌。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(20.dp))
-            Text("Your apps on GitHub are in", style = MaterialTheme.typography.titleSmall)
+            Text("您的 GitHub 应用位于", style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(8.dp))
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SegmentedButton(selected = !private, onClick = { private = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) {
-                    Text("Public repos only")
+                    Text("仅公开仓库")
                 }
                 SegmentedButton(selected = private, onClick = { private = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) {
-                    Text("Private repos too")
+                    Text("包含私有仓库")
                 }
             }
             Spacer(Modifier.height(20.dp))
             (if (private) PRIVATE_STEPS else PUBLIC_STEPS).forEachIndexed { i, step -> Step(i + 1, step) }
             Text(
-                "When the token expires, checks show \"GitHub refused the token\". Then make a new one.",
+                "当令牌过期时，检查会提示“GitHub 已拒绝当前令牌”，届时请重新生成。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -102,18 +101,17 @@ fun TokenSheet(isSet: Boolean, onDismiss: () -> Unit, onSave: (String?) -> Unit)
             ) {
                 Icon(Icons.OpenInNew, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Create token on GitHub")
+                Text("前往 GitHub 创建令牌")
             }
             Spacer(Modifier.height(20.dp))
             OutlinedTextField(
                 value = value,
                 onValueChange = { value = it.trim() },
-                label = { Text(if (isSet) "New token" else "Token") },
+                label = { Text(if (isSet) "新令牌" else "令牌") },
                 placeholder = { Text("github_pat_…") },
                 supportingText = {
                     Text(
-                        "Encrypted with a key in the phone's secure hardware. Sent only to api.github.com, with each " +
-                            "check: GitHub links the checks to your account.",
+                        "使用手机安全硬件中的密钥加密存储，仅在检查时发送至 api.github.com（GitHub 会将这些请求关联到您的账号）。",
                     )
                 },
                 singleLine = true,
@@ -125,7 +123,7 @@ fun TokenSheet(isSet: Boolean, onDismiss: () -> Unit, onSave: (String?) -> Unit)
                         val cm = context.getSystemService(ClipboardManager::class.java)
                         cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
                             ?.let { value = it; if (TOKEN.matches(it)) cm.clearPrimaryClip() }
-                    }) { Icon(Icons.Paste, contentDescription = "Paste") }
+                    }) { Icon(Icons.Paste, contentDescription = "粘贴") }
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -140,11 +138,11 @@ fun TokenSheet(isSet: Boolean, onDismiss: () -> Unit, onSave: (String?) -> Unit)
                 enabled = TOKEN.matches(value),
                 shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) { Text("Save") }
+            ) { Text("保存") }
             if (isSet) {
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = { onSave(null) }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Text("Remove token", color = MaterialTheme.colorScheme.error)
+                    Text("移除令牌", color = MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -178,18 +176,18 @@ private fun Step(number: Int, text: String) {
 private val TOKEN = Regex("[A-Za-z0-9_]{20,255}")
 
 private val PUBLIC_STEPS = listOf(
-    "Tap *Create token on GitHub* and sign in. The name and the expiry (one year) are set.",
-    "At *Repository access*, select *Public repositories*.",
-    "Add no permissions. A token can always read public repositories.",
-    "Tap *Generate token*. Copy the token and paste it below.",
+    "轻触 *前往 GitHub 创建令牌* 并登录，名称与有效期（一年）已自动填好。",
+    "在 *Repository access* 中选择 *Public repositories*。",
+    "无需添加任何权限，令牌默认即可读取公开仓库。",
+    "轻触 *Generate token*，复制生成的令牌并粘贴到下方。",
 )
 
 private val PRIVATE_STEPS = listOf(
-    "Tap *Create token on GitHub* and sign in. The name, the expiry (one year) and the permission are set.",
-    "At *Resource owner*, select the account or the organization that owns the repositories.",
-    "At *Repository access*, select *Only select repositories*. Then select the repositories of your apps.",
-    "At *Permissions*, *Contents* must be *Read-only*. GitHub adds *Metadata* (read-only). Add no other permissions.",
-    "Tap *Generate token*. Copy the token and paste it below.",
+    "轻触 *前往 GitHub 创建令牌* 并登录，名称、有效期（一年）及所需权限已自动填好。",
+    "在 *Resource owner* 中选择拥有这些仓库的账号或组织。",
+    "在 *Repository access* 中选择 *Only select repositories*，然后勾选您要追踪的仓库。",
+    "在 *Permissions* 中确认 *Contents* 为 *Read-only*，GitHub 会自动附带 *Metadata*（只读），无需添加其他权限。",
+    "轻触 *Generate token*，复制生成的令牌并粘贴到下方。",
 )
 
 /** GitHub's form for a new fine-grained token, filled in through its template parameters. */

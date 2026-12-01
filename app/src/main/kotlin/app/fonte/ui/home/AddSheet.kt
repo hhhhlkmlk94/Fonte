@@ -98,7 +98,7 @@ fun AddSheet(initial: String, onDismiss: () -> Unit, onAdded: (TrackedApp) -> Un
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = Library.userText(e, "Could not add this app")
+                error = Library.userText(e, "无法添加此应用")
             } finally {
                 busy = false
             }
@@ -108,11 +108,11 @@ fun AddSheet(initial: String, onDismiss: () -> Unit, onAdded: (TrackedApp) -> Un
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         // Scrolls, so that the Add button stays reachable with the keyboard, in landscape and at large font (Review UIUX-4).
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).imePadding()) {
-            Text("Add app", style = MaterialTheme.typography.headlineSmall)
+            Text("添加应用", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(6.dp))
             Text(
-                "A link to a repository on GitHub, GitLab, Codeberg or Forgejo, to an app on F-Droid or IzzyOnDroid, " +
-                    "or to an F-Droid repo with its fingerprint.",
+                "输入 GitHub、GitLab、Codeberg 或 Forgejo 仓库链接，F-Droid 或 IzzyOnDroid 应用链接，" +
+                    "或附带指纹的 F-Droid 仓库链接。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -124,7 +124,7 @@ fun AddSheet(initial: String, onDismiss: () -> Unit, onAdded: (TrackedApp) -> Un
                     error = null
                     choices = emptyList()
                 },
-                label = { Text("Link") },
+                label = { Text("链接") },
                 placeholder = { Text("github.com/owner/repo") },
                 singleLine = true,
                 isError = error != null,
@@ -137,7 +137,7 @@ fun AddSheet(initial: String, onDismiss: () -> Unit, onAdded: (TrackedApp) -> Un
                             error = null
                             choices = emptyList()
                         }
-                    }) { Icon(Icons.Paste, contentDescription = "Paste") }
+                    }) { Icon(Icons.Paste, contentDescription = "粘贴") }
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
                 keyboardActions = KeyboardActions(onGo = { submit() }),
@@ -147,25 +147,25 @@ fun AddSheet(initial: String, onDismiss: () -> Unit, onAdded: (TrackedApp) -> Un
                 Modifier.fillMaxWidth().toggleable(prerelease, role = Role.Switch) { prerelease = it }.padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Include pre-releases", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text("包含预发布版", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 Switch(checked = prerelease, onCheckedChange = null)
             }
             if (showFilter) {
                 OutlinedTextField(
                     value = filter,
                     onValueChange = { filter = it },
-                    label = { Text("APK name filter") },
+                    label = { Text("APK 文件名筛选") },
                     isError = !usable,
-                    supportingText = { Text(if (usable) "A regular expression. ! in front: names that do not match." else FILTER_ERROR) },
+                    supportingText = { Text(if (usable) "支持正则表达式；在开头加 ! 表示排除匹配的名称。" else FILTER_ERROR) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
-                TextButton(onClick = { showFilter = true }) { Text("Choose APKs by name") }
+                TextButton(onClick = { showFilter = true }) { Text("按名称筛选 APK") }
             }
             if (choices.isNotEmpty()) {
-                Text("Choose an app", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                Text("选择一个应用", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
                     items(choices, key = { it.packageName }) { c ->
                         Box(Modifier.clip(MaterialTheme.shapes.large).clickable(enabled = !busy) { submit(c.link, c.name) }) {
@@ -181,7 +181,7 @@ fun AddSheet(initial: String, onDismiss: () -> Unit, onAdded: (TrackedApp) -> Un
                 shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.fillMaxWidth().height(56.dp),
             ) {
-                if (busy) LoadingIndicator(Modifier.size(28.dp), color = MaterialTheme.colorScheme.onPrimary) else Text("Add")
+                if (busy) LoadingIndicator(Modifier.size(28.dp), color = MaterialTheme.colorScheme.onPrimary) else Text("添加")
             }
         }
     }

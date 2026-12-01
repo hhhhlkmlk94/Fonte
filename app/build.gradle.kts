@@ -12,6 +12,15 @@ val signingProps = rootProject.file("keystore.properties").takeIf { it.exists() 
     Properties().apply { f.inputStream().use { load(it) } }
 }
 
+val allAbis = listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+val onlyAbi: String = providers.gradleProperty("onlyAbi").orNull?.takeIf { it in allAbis } ?: "arm64-v8a"
+
+val envStorePath = providers.environmentVariable("KEYSTORE_PATH").orNull?.takeIf { it.isNotBlank() }
+val envStorePassword = providers.environmentVariable("KEYSTORE_PASSWORD").orNull?.takeIf { it.isNotBlank() }
+val envKeyAlias = providers.environmentVariable("KEY_ALIAS").orNull?.takeIf { it.isNotBlank() }
+val envKeyPassword = providers.environmentVariable("KEY_PASSWORD").orNull?.takeIf { it.isNotBlank() }
+val hasEnvSigning = envStorePath != null && envStorePassword != null && envKeyAlias != null && envKeyPassword != null
+
 // A lazy Keychain read: `security` runs only when a release signing task needs the password. Debug builds
 // never run it, and the configuration cache keeps the command, not the password.
 fun keychain(service: String): Provider<String> =
@@ -30,13 +39,36 @@ android {
         versionName = "0.1.18"
     }
 
+    signingConfigs {
+        if (hasEnvSigning) {
+            create("release") {
+                storeFile = file(envStorePath!!)
+                storePassword = envStorePassword
+                keyAlias = envKeyAlias
+                keyPassword = envKeyPassword
+            }
+        }
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include(onlyAbi)
+            isUniversalApk = false
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             vcsInfo { include = false }
-            // No DSL signing config: androidComponents below adds the release key, so the debug key never signs.
+            if (hasEnvSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+            // No DSL signing config when env vars are unset: androidComponents below adds the release key if configured.
         }
         debug {
             applicationIdSuffix = ".debug"
@@ -59,8 +91,8 @@ android {
     }
 
     androidResources {
-        // The UI is English only. Do not ship the library translations, so that all text is in English.
-        localeFilters += "en"
+        // Ship Simplified Chinese and English resources for platform/library strings.
+        localeFilters += listOf("zh-rCN", "zh", "en")
     }
 
     packaging {
@@ -93,15 +125,17 @@ androidComponents {
         variant.packaging.jniLibs.excludes.add("lib/*/libandroidx.graphics.path.so")
         // Without a release key, the release APK stays unsigned. Local values only in the lambda, so that
         // the configuration cache can store it without the build script.
-        signingProps?.let { props ->
-            val storeFile = file(props.getProperty("storeFile"))
-            val alias = props.getProperty("keyAlias")
-            variant.signingConfig.from(
-                keychain(props.getProperty("storePasswordKeychain"))
-                    .zip(keychain(props.getProperty("keyPasswordKeychain"))) { store, key ->
-                        SigningConfigInfo(storeFile, store, alias, key, "PKCS12")
-                    },
-            )
+        if (!hasEnvSigning) {
+            signingProps?.let { props ->
+                val storeFile = file(props.getProperty("storeFile"))
+                val alias = props.getProperty("keyAlias")
+                variant.signingConfig.from(
+                    keychain(props.getProperty("storePasswordKeychain"))
+                        .zip(keychain(props.getProperty("keyPasswordKeychain"))) { store, key ->
+                            SigningConfigInfo(storeFile, store, alias, key, "PKCS12")
+                        },
+                )
+            }
         }
     }
 }

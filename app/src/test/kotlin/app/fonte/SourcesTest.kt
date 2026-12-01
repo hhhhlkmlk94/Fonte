@@ -102,11 +102,11 @@ class SourcesTest {
             }
             return runCatching { GitHub.check(app(SourceKind.GitHub, "o/r"), Ctx(lazyOf(http), { null }, abis, noIndex)) }.exceptionOrNull()?.message
         }
-        assertTrue(error(403, "X-RateLimit-Remaining" to "0", "X-RateLimit-Reset" to "1")!!.startsWith("GitHub limit reached until"))
-        assertTrue(error(429, "Retry-After" to "0")!!.startsWith("GitHub limit reached until"))
+        assertTrue(error(403, "X-RateLimit-Remaining" to "0", "X-RateLimit-Reset" to "1")!!.startsWith("已达到 GitHub 请求限制"))
+        assertTrue(error(429, "Retry-After" to "0")!!.startsWith("已达到 GitHub 请求限制"))
         // A 403 with no limit headers is a refusal, not the limit.
-        assertEquals("GitHub refused the request (HTTP 403)", error(403))
-        assertEquals("GitHub refused the request (HTTP 429)", error(429))
+        assertEquals("GitHub 拒绝了请求（HTTP 403）", error(403))
+        assertEquals("GitHub 拒绝了请求（HTTP 429）", error(429))
     }
 
     /**

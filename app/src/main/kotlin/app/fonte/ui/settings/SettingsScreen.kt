@@ -72,12 +72,12 @@ fun SettingsScreen(nav: Navigator) {
             val text = try {
                 withContext(Dispatchers.IO) {
                     // A provider can return no stream; that is a failure, not an empty success.
-                    val out = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Cannot open the file")
+                    val out = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("无法打开文件")
                     out.use { it.write(app.library.export().toByteArray()) }
                 }
-                app.store.apps.size.let { if (it == 1) "Exported 1 app" else "Exported $it apps" }
+                "已导出 ${app.store.apps.size} 个应用"
             } catch (e: Exception) {
-                Library.userText(e, "Export failed")
+                Library.userText(e, "导出失败")
             }
             snackbar.showSnackbar(text)
         }
@@ -86,16 +86,16 @@ fun SettingsScreen(nav: Navigator) {
         if (uri != null) scope.launch { snackbar.showSnackbar(importFile(context, uri, app)) }
     }
 
-    Scaffold(topBar = { Bar("Settings", onBack = nav::back) }, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
+    Scaffold(topBar = { Bar("设置", onBack = nav::back) }, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         // The bottom inset goes inside the scroll, so that the last item scrolls clear of the navigation bar.
         val dir = LocalLayoutDirection.current
         Column(
             Modifier.fillMaxSize().padding(top = padding.calculateTopPadding(), start = padding.calculateStartPadding(dir), end = padding.calculateEndPadding(dir))
                 .verticalScroll(rememberScrollState()).padding(bottom = 32.dp + padding.calculateBottomPadding()),
         ) {
-            SectionTitle("Updates")
+            SectionTitle("更新")
             val count = if (s.background) 4 else 1
-            SwitchItem(0, count, "Check in the background", s.background, { v ->
+            SwitchItem(0, count, "后台检查更新", s.background, { v ->
                 set { it.copy(background = v) }
                 if (v && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                     notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -104,7 +104,7 @@ fun SettingsScreen(nav: Navigator) {
             if (s.background) {
                 GroupItem(1, count) {
                     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
-                        Text("Check every", style = MaterialTheme.typography.titleMedium)
+                        Text("检查间隔", style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(12.dp))
                         val options = listOf(3, 6, 12, 24)
                         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -113,51 +113,51 @@ fun SettingsScreen(nav: Navigator) {
                                     selected = s.intervalHours == hours,
                                     onClick = { set { it.copy(intervalHours = hours) } },
                                     shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                                ) { Text("$hours h") }
+                                ) { Text("$hours 小时") }
                             }
                         }
                     }
                 }
                 SwitchItem(
-                    2, count, "Install automatically", s.autoInstall, { v -> set { it.copy(autoInstall = v) } },
-                    subtitle = "When the app is not in use. Apps that another store installed ask once.",
+                    2, count, "自动安装", s.autoInstall, { v -> set { it.copy(autoInstall = v) } },
+                    subtitle = "在应用未使用时后台安装。由其他应用商店安装的应用首次更新会提示确认。",
                 )
                 SwitchItem(
-                    3, count, "Download only on unmetered networks", s.unmeteredOnly, { v -> set { it.copy(unmeteredOnly = v) } },
-                    subtitle = "For automatic installs. Checks use any network.",
+                    3, count, "仅在非按流量计费网络下下载", s.unmeteredOnly, { v -> set { it.copy(unmeteredOnly = v) } },
+                    subtitle = "仅限自动安装；检查更新可使用任意网络。",
                 )
             }
 
             SectionTitle("GitHub")
             GroupItem(0, 1, onClick = { editingToken = true }) {
                 ItemRow(
-                    "Access token",
+                    "访问令牌",
                     when {
-                        tokenRefused -> "Refused by GitHub · tap to replace"
-                        tokenSet -> "Set · 5,000 requests an hour"
-                        else -> "Not set · 60 requests an hour. Tap for a guide."
+                        tokenRefused -> "已被 GitHub 拒绝 · 轻触更换"
+                        tokenSet -> "已配置 · 每小时 5,000 次请求"
+                        else -> "未配置 · 每小时 60 次请求，轻触查看指南。"
                     },
                     subtitleColor = if (tokenRefused) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
-            SectionTitle("Apps")
+            SectionTitle("应用列表")
             GroupItem(0, 2, onClick = { importer.launch(IMPORT_TYPES) }) {
-                ItemRow("Import", "From an Obtainium or Fonte export")
+                ItemRow("导入", "从 Obtainium 或 Fonte 导出文件导入")
             }
             GroupItem(1, 2, onClick = { exporter.launch("fonte-apps.json") }) {
-                ItemRow("Export", "The list, its options and the pinned certificates. No token.")
+                ItemRow("导出", "包含应用列表、配置与固定的证书（不含令牌）。")
             }
 
-            SectionTitle("About")
-            GroupItem(0, 2) { ItemRow("Fonte ${BuildConfig.VERSION_NAME}", "No tracking, no analytics, no account. GPL-3.0.") }
+            SectionTitle("关于")
+            GroupItem(0, 2) { ItemRow("Fonte ${BuildConfig.VERSION_NAME}", "无追踪、无统计、无需账号。GPL-3.0 开源协议。") }
             GroupItem(1, 2, onClick = { openLink(context, "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens") }) {
-                ItemRow("About GitHub tokens", "docs.github.com")
+                ItemRow("关于 GitHub 令牌", "docs.github.com")
             }
 
-            SectionTitle("Support")
+            SectionTitle("支持")
             GroupItem(0, 3, onClick = { openLink(context, DONATE_URL) }) {
-                ItemRow("Donate bitcoin", "btcpay.priorato.org")
+                ItemRow("捐赠比特币", "btcpay.priorato.org")
             }
             GroupItem(1, 3, onClick = { openLink(context, "https://x.com/turtlecute33") }) {
                 ItemRow("X", "@turtlecute33")
@@ -179,9 +179,9 @@ fun SettingsScreen(nav: Navigator) {
                         app.token.set(value)
                         app.notifier.tokenRefused(false)
                     }
-                    if (value.isNullOrBlank()) "Token removed" else "Token saved"
+                    if (value.isNullOrBlank()) "已移除令牌" else "已保存令牌"
                 } catch (e: Exception) {
-                    e.message ?: "Could not save the token"
+                    e.message ?: "无法保存令牌"
                 }
                 snackbar.showSnackbar(text)
             }

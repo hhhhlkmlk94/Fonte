@@ -76,7 +76,7 @@ object GitLab : SourceApi {
         val s = app.source
         val r = ctx.http.get("https://${s.host}/api/v4/projects/${Sources.encode(s.path)}", mapOf("Accept" to "application/json"))
         if (r.code != 200) Sources.fail(r, s.label)
-        JSONObject(r.text).optLong("id").takeIf { it > 0 }?.also { projectIds[app.id] = it } ?: throw IOException("${s.label} sent no project ID")
+        JSONObject(r.text).optLong("id").takeIf { it > 0 }?.also { projectIds[app.id] = it } ?: throw IOException("${s.label} 未返回项目 ID")
     }
 
     /** The last part of the path. A name with a bad "%" escape stays as it is: it must not stop the check. */

@@ -136,9 +136,9 @@ class Installer(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "Install failed: ${e.javaClass.simpleName}")
-            val text = Library.userText(e, "Install failed")
+            val text = Library.userText(e, "安装失败")
             store.updateApp(appId) { it.copy(installError = text) }
-            if (!background) messages.tryEmit("${store.app(appId)?.name ?: "App"}: $text")
+            if (!background) messages.tryEmit("${store.app(appId)?.name ?: "应用"}：$text")
             false
         } finally {
             file.delete()
@@ -152,7 +152,7 @@ class Installer(
         // A session from an earlier process still waits until the app is not in use: no second download. Its wait
         // ends with a commit, or [onWait] gives it up.
         if (background && app.packageName != null && sessionWaits(app.packageName)) return false
-        val release = app.latest ?: throw IOException("No release to install")
+        val release = app.latest ?: throw IOException("没有可安装的版本")
         val archive = fetch(appId, release, file)
 
         val pkg = archive.packageName
@@ -172,7 +172,7 @@ class Installer(
                 // Remember the release, so that it does not count as an update again.
                 val label = packages.label(pkg)
                 record(appId, pkg, release.tag, installed?.versionCode, decision.pin, label)
-                if (!background) messages.tryEmit("${label ?: app.name} is up to date")
+                if (!background) messages.tryEmit("${label ?: app.name} 已是最新版本")
                 return false
             }
             // The pin follows a key rotation: from now on the new certificate is the one to match.
@@ -210,18 +210,18 @@ class Installer(
             // A new download of this release fails in the same way: background runs do not repeat it (review T-M11).
             if (asset.sha256 != null && !asset.sha256.equals(d.sha256, ignoreCase = true)) {
                 refuse(appId, release.tag)
-                throw IOException("Refused: the download does not match the published SHA-256")
+                throw IOException("已拒绝：下载文件的 SHA-256 与发布摘要不匹配")
             }
             _tasks.update { it + (appId to Task.Installing) }
             val archive = read(file, d.sha256) ?: run {
                 refuse(appId, release.tag)
-                throw IOException("Not a valid signed APK")
+                throw IOException("不是有效的已签名 APK")
             }
             if (fits(file)) return archive
         }
-        if (release.assets.isEmpty()) throw IOException("No APK to install")
+        if (release.assets.isEmpty()) throw IOException("没有可安装的 APK")
         refuse(appId, release.tag)
-        throw IOException("No build for this device's processor (${Build.SUPPORTED_ABIS.first()})")
+        throw IOException("没有适用于此设备处理器架构（${Build.SUPPORTED_ABIS.first()}）的构建")
     }
 
     /**
@@ -372,7 +372,7 @@ class Installer(
         val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
         val background = intent.getBooleanExtra(EXTRA_BACKGROUND, false)
         store.awaitLoaded()
-        val name = store.app(appId)?.name ?: "App"
+        val name = store.app(appId)?.name ?: "应用"
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) ?: return
@@ -415,7 +415,7 @@ class Installer(
                 // notification names the app.
                 val tag = intent.getStringExtra(EXTRA_TAG)
                 store.updateApp(appId) { it.copy(installError = text, refusedTag = tag) }
-                if (visible) messages.tryEmit("$name: $text")
+                if (visible) messages.tryEmit("$name：$text")
             }
         }
     }
@@ -486,12 +486,12 @@ class Installer(
     }
 
     private fun failure(status: Int, message: String?): String = when (status) {
-        PackageInstaller.STATUS_FAILURE_BLOCKED -> "Blocked by the system"
-        PackageInstaller.STATUS_FAILURE_CONFLICT -> "Conflicts with the installed app (other signing key?)"
-        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "Not compatible with this device"
-        PackageInstaller.STATUS_FAILURE_INVALID -> "Invalid APK"
-        PackageInstaller.STATUS_FAILURE_STORAGE -> "Not enough storage"
-        else -> message?.takeIf { it.isNotBlank() } ?: "Install failed"
+        PackageInstaller.STATUS_FAILURE_BLOCKED -> "已被系统拦截"
+        PackageInstaller.STATUS_FAILURE_CONFLICT -> "与已安装的应用冲突（签名密钥不同？）"
+        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "与当前设备不兼容"
+        PackageInstaller.STATUS_FAILURE_INVALID -> "无效的 APK 文件"
+        PackageInstaller.STATUS_FAILURE_STORAGE -> "存储空间不足"
+        else -> message?.takeIf { it.isNotBlank() } ?: "安装失败"
     }
 
     companion object {

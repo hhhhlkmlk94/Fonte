@@ -75,7 +75,7 @@ class RepoIndexTest {
             }
             assertTrue(bomb.length() < 64 shl 10)
             val e = assertFailsWith<java.io.IOException> { RepoIndex.readEntry(bomb, RepoIndex.REPO_CERTS.getValue(SourceKind.FDroid)) }
-            assertEquals("entry.json is too large", e.message)
+            assertEquals("entry.json 体积过大", e.message)
         } finally {
             bomb.delete()
         }

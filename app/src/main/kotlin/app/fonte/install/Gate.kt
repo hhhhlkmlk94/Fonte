@@ -39,16 +39,16 @@ object Gate {
         indexDigests: suspend () -> Set<String>,
     ): Decision {
         val pkg = archive.packageName
-        if (app.packageName != null && app.packageName != pkg) return Decision.Refuse("The APK is $pkg, not ${app.packageName}")
+        if (app.packageName != null && app.packageName != pkg) return Decision.Refuse("此 APK 为 $pkg，而非 ${app.packageName}")
         val pin = app.cert ?: installed?.cert
         if (pin != null && !Packages.matches(pin, archive.current, archive.lineage)) {
-            return Decision.Refuse("Refused: the APK is signed with a different key than the pinned one")
+            return Decision.Refuse("已拒绝：此 APK 的签名密钥与已固定的密钥不一致")
         }
         // Nothing pinned: a first install. F-Droid and IzzyOnDroid sign their index, so it vouches for the file.
         // Other F-Droid repos need no gate here: the Installer checked the file against the digest of their signed index.
         val kind = app.source.kind
         if (pin == null && kind in RepoIndex.REPO_CERTS && archive.sha256 !in indexDigests()) {
-            return Decision.Refuse("Refused: the APK is not in the signed ${kind.label} index")
+            return Decision.Refuse("已拒绝：此 APK 不在已签名的 ${kind.label} 索引中")
         }
         // Same version (or older): nothing to install.
         if (installed != null && archive.versionCode <= installed.versionCode) {

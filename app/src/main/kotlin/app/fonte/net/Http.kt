@@ -93,12 +93,12 @@ class Http(private val context: Context) : HttpGet {
             try {
                 val info = withTimeoutOrNull(TIMEOUT_MS) {
                     exchange(url, headers, onStart = {}) { buf ->
-                        if (body.size() + buf.remaining() > maxBytes) throw IOException("Answer too large")
+                        if (body.size() + buf.remaining() > maxBytes) throw IOException("响应内容过大")
                         val bytes = ByteArray(buf.remaining())
                         buf.get(bytes)
                         body.write(bytes)
                     }
-                } ?: throw IOException("Timed out")
+                } ?: throw IOException("请求超时")
                 Log.d(TAG, "GET ${URI(url).host} → ${info.httpStatusCode} ${info.negotiatedProtocol}")
                 return Response(info.httpStatusCode, info.url, info.headers.asMap, body.toByteArray())
             } catch (e: HttpException) {
@@ -128,22 +128,22 @@ class Http(private val context: Context) : HttpGet {
                     val watchdog = launch {
                         while (true) {
                             delay(STALL_MS / 4)
-                            if (System.nanoTime() - lastData.get() > STALL_MS * 1_000_000) throw IOException("Download stalled")
+                            if (System.nanoTime() - lastData.get() > STALL_MS * 1_000_000) throw IOException("下载停滞")
                         }
                     }
                     exchange(
                         url,
                         headers,
                         onStart = { info ->
-                            if (info.httpStatusCode != 200) throw IOException("Server answered HTTP ${info.httpStatusCode}")
+                            if (info.httpStatusCode != 200) throw IOException("服务器返回 HTTP ${info.httpStatusCode}")
                             val map = info.headers.asMap
                             // A compressed transfer announces the compressed length; HttpEngine hands out decoded data.
                             if (map.value("content-encoding") == null) total = map.value("content-length")?.toLongOrNull() ?: -1
-                            if (total > maxBytes) throw IOException("File too large")
+                            if (total > maxBytes) throw IOException("文件过大")
                         },
                     ) { buf ->
                         done += buf.remaining()
-                        if (done > maxBytes) throw IOException("File too large")
+                        if (done > maxBytes) throw IOException("文件过大")
                         lastData.set(System.nanoTime())
                         buf.mark()
                         digest.update(buf)
@@ -157,7 +157,7 @@ class Http(private val context: Context) : HttpGet {
         } catch (e: HttpException) {
             throw readable(e)
         }
-        if (total >= 0 && done != total) throw IOException("Download incomplete")
+        if (total >= 0 && done != total) throw IOException("下载不完整")
         Log.d(TAG, "Downloaded $done bytes from ${URI(url).host}")
         return Download(done, digest.digest().toHex())
     }
@@ -181,7 +181,7 @@ class Http(private val context: Context) : HttpGet {
                 }
             }
         }
-        throw IOException("Too many redirects")
+        throw IOException("重定向次数过多")
     }
 
     private suspend fun once(
@@ -238,7 +238,7 @@ class Http(private val context: Context) : HttpGet {
 
         override fun onRedirectReceived(request: UrlRequest, info: UrlResponseInfo, newLocationUrl: String) {
             when (val hop = nextHop(host, newLocationUrl, credentials)) {
-                Hop.Refuse -> abort(request, IOException("Refused a redirect to an insecure address"))
+                Hop.Refuse -> abort(request, IOException("已拒绝重定向到非加密地址"))
                 is Hop.Restart -> {
                     moved = hop.url
                     request.cancel()
@@ -313,21 +313,21 @@ class Http(private val context: Context) : HttpGet {
 
         fun requireHttps(url: String) {
             val uri = runCatching { URI(url) }.getOrNull()
-            if (uri?.scheme != "https" || uri.host.isNullOrEmpty()) throw IOException("Only https links are allowed")
+            if (uri?.scheme != "https" || uri.host.isNullOrEmpty()) throw IOException("仅允许使用 HTTPS 链接")
         }
 
         private fun Map<String, List<String>>.value(name: String) = entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value?.firstOrNull()
 
         private fun readable(e: HttpException): IOException {
             val text = when ((e as? NetworkException)?.errorCode) {
-                NetworkException.ERROR_HOSTNAME_NOT_RESOLVED -> "Server not found"
-                NetworkException.ERROR_INTERNET_DISCONNECTED -> "No internet connection"
-                NetworkException.ERROR_TIMED_OUT, NetworkException.ERROR_CONNECTION_TIMED_OUT -> "Connection timed out"
-                NetworkException.ERROR_CONNECTION_REFUSED -> "Connection refused"
-                NetworkException.ERROR_CONNECTION_RESET, NetworkException.ERROR_CONNECTION_CLOSED -> "Connection lost"
-                NetworkException.ERROR_NETWORK_CHANGED -> "The network changed"
-                NetworkException.ERROR_ADDRESS_UNREACHABLE -> "Server unreachable"
-                else -> e.message ?: "Network error"
+                NetworkException.ERROR_HOSTNAME_NOT_RESOLVED -> "找不到服务器"
+                NetworkException.ERROR_INTERNET_DISCONNECTED -> "无网络连接"
+                NetworkException.ERROR_TIMED_OUT, NetworkException.ERROR_CONNECTION_TIMED_OUT -> "连接超时"
+                NetworkException.ERROR_CONNECTION_REFUSED -> "连接被拒绝"
+                NetworkException.ERROR_CONNECTION_RESET, NetworkException.ERROR_CONNECTION_CLOSED -> "连接已断开"
+                NetworkException.ERROR_NETWORK_CHANGED -> "网络已切换"
+                NetworkException.ERROR_ADDRESS_UNREACHABLE -> "无法连接服务器"
+                else -> e.message ?: "网络错误"
             }
             return IOException(text, e)
         }

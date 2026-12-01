@@ -40,7 +40,7 @@ class LibraryTest {
     }
 
     @Test fun userTextHidesParserInputAndCapsLength() {
-        assertEquals("The source sent an answer that Fonte cannot read", Library.userText(JSONException("x".repeat(10_000)), "Check failed"))
+        assertEquals("来源返回了 Fonte 无法解析的内容", Library.userText(JSONException("x".repeat(10_000)), "检查失败"))
         assertEquals(200, Library.userText(IOException("a".repeat(500)), "f").length)
         assertEquals("f", Library.userText(IOException(null as String?), "f"))
         assertEquals("f", Library.userText(IOException(" "), "f"))

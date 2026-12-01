@@ -6,7 +6,7 @@ enum class SourceKind(val label: String) {
     Forgejo("Forgejo"),
     FDroid("F-Droid"),
     Izzy("IzzyOnDroid"),
-    Repo("F-Droid repo"),
+    Repo("F-Droid 仓库"),
 }
 
 /**

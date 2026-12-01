@@ -21,7 +21,7 @@ internal suspend fun importFile(context: Context, uri: Uri, app: FonteApp): Stri
     val text = withContext(Dispatchers.IO) {
         // One byte more shows a file that is too large: a cut file would read as "not an export".
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readNBytes(MAX_IMPORT + 1) } ?: ByteArray(0)
-        if (bytes.size > MAX_IMPORT) throw IOException("The file is larger than 2 MB")
+        if (bytes.size > MAX_IMPORT) throw IOException("文件大小超过 2 MB")
         bytes.decodeToString()
     }
     val r = app.library.import(text)
@@ -29,14 +29,14 @@ internal suspend fun importFile(context: Context, uri: Uri, app: FonteApp): Stri
     // other app: a file with no new app sends no request (review T-M13).
     if (r.added > 0) app.scope.launch { app.library.checkAll(skip = { it.checkedAt != 0L }, wait = true) }
     buildString {
-        append(if (r.added == 1) "Imported 1 app" else "Imported ${r.added} apps")
-        if (r.known > 0) append(" · ${r.known} in the list already")
-        if (r.skipped.isNotEmpty()) append(" · ${r.skipped.size} from sources Fonte does not read")
+        append("已导入 ${r.added} 个应用")
+        if (r.known > 0) append(" · ${r.known} 个已在列表中")
+        if (r.skipped.isNotEmpty()) append(" · ${r.skipped.size} 个来自 Fonte 不支持的来源")
     }
 } catch (e: CancellationException) {
     throw e
 } catch (e: Exception) {
-    Library.userText(e, "Import failed")
+    Library.userText(e, "导入失败")
 }
 
 private const val MAX_IMPORT = 2 shl 20

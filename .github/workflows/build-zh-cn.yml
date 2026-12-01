@@ -1,0 +1,143 @@
+name: Build Fonte zh-cn (arm64-v8a)
+
+on:
+  push:
+    branches:
+      - zh-cn
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build, verify and sign Fonte APK (arm64-v8a)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Verify signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for var in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!var:-}" ]; then
+              echo "::error::Required secret $var is empty"
+              exit 1
+            fi
+          done
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/verify.jks"
+          keytool -list -keystore "$RUNNER_TEMP/verify.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null
+          rm -f "$RUNNER_TEMP/verify.jks"
+          echo "Signing keystore verified OK."
+
+      - name: Run unit tests and lint checks
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug --no-daemon
+
+      - name: Read app metadata
+        id: meta
+        run: |
+          VERSION=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)
+          GIT_SHA=$(git rev-parse --short HEAD)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "git_sha=$GIT_SHA" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION}-zh-cn-${GIT_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and sign arm64-v8a Release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_PATH"
+          ./gradlew :app:assembleRelease -PonlyAbi=arm64-v8a --no-daemon
+          rm -f "$KEYSTORE_PATH"
+
+      - name: Verify APK signature and arm64-v8a packaging
+        id: apk
+        run: |
+          set -euo pipefail
+          APK_COUNT=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f | wc -l)
+          if [ "$APK_COUNT" -ne 1 ]; then
+            echo "::error::Expected exactly 1 Release APK, found $APK_COUNT"
+            find app/build/outputs/apk -type f || true
+            exit 1
+          fi
+          SRC_APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -type f | head -n 1)
+          mkdir -p dist
+          OUT_NAME="Fonte-zh-cn-v${{ steps.meta.outputs.version }}-arm64-v8a.apk"
+          OUT_APK="dist/${OUT_NAME}"
+          cp "$SRC_APK" "$OUT_APK"
+
+          APKSIGNER=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found under Android SDK build-tools"
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "$OUT_APK"
+
+          echo "Checking APK native libraries:"
+          unzip -l "$OUT_APK" | grep "lib/" || true
+          if unzip -l "$OUT_APK" | grep -E "lib/(armeabi-v7a|x86|x86_64)/" >/dev/null; then
+            echo "::error::Unexpected non-arm64-v8a ABI libraries found in APK!"
+            exit 1
+          fi
+
+          ls -lh "$OUT_APK"
+          echo "apk_path=$OUT_APK" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$OUT_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Upload release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fonte-zh-cn-arm64-v8a
+          path: ${{ steps.apk.outputs.apk_path }}
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.meta.outputs.tag }}"
+          APK="${{ steps.apk.outputs.apk_path }}"
+          NOTES=$(cat <<EOF
+          Fonte 简体中文汉化版（仅 arm64-v8a）
+
+          - 版本：v${{ steps.meta.outputs.version }}
+          - 提交：${{ steps.meta.outputs.git_sha }}
+          - 架构：仅构建 \`arm64-v8a\`
+          - 签名：已使用通用发行签名证书签名，并通过 \`apksigner verify\` 校验
+          - 汉化范围：完整汉化主界面、添加应用弹窗、应用详情页、设置页、GitHub 令牌配置指南、导入/导出提示、捐赠弹窗、通知渠道与提醒、网络与安装安全校验错误信息等全部应用内文案，并将自更新仓库指向本汉化分支仓库
+          EOF
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --title "Fonte v${{ steps.meta.outputs.version }} 简体中文版 (arm64-v8a)" \
+              --notes "$NOTES"
+          fi

@@ -40,16 +40,16 @@ fun DonatePrompt() {
     AlertDialog(
         onDismissRequest = { show = false },
         icon = { Icon(Icons.Beer, null) },
-        title = { Text("Enjoying Fonte?") },
-        text = { Text("Buy the dev a beer or send a few sats. Sats buy AI tokens for security reviews. Beer buys a happy dev.") },
+        title = { Text("喜欢 Fonte 吗？") },
+        text = { Text("请开发者喝杯啤酒，或打赏一点聪（Sats）。Sats 用于购买安全审计所需的 AI Token，啤酒能让开发者心情愉快。") },
         confirmButton = {
             Button(onClick = {
                 show = false
                 Donate.snooze(activity, Donate.AFTER_DONATE_DAYS)
                 openLink(activity, DONATE_URL)
-            }) { Text("Donate") }
+            }) { Text("捐赠") }
         },
-        dismissButton = { TextButton(onClick = { show = false }) { Text("Remind me in 3 months") } },
+        dismissButton = { TextButton(onClick = { show = false }) { Text("3 个月后再提醒") } },
     )
 }
 

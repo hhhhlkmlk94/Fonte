@@ -123,7 +123,7 @@ fun HomeScreen(nav: Navigator) {
 
     /** Offline: one message, not one error for each app (Review UIUX-9). */
     fun whenOnline(run: () -> Unit) {
-        if (context.getSystemService(ConnectivityManager::class.java).activeNetwork == null) scope.launch { snackbar.showSnackbar("No network") } else run()
+        if (context.getSystemService(ConnectivityManager::class.java).activeNetwork == null) scope.launch { snackbar.showSnackbar("无网络连接") } else run()
     }
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     fun askNotifications() {
@@ -160,22 +160,22 @@ fun HomeScreen(nav: Navigator) {
                 subtitle = {
                     Text(
                         when {
-                            checking -> "Checking…"
-                            empty -> "No apps"
-                            updates.isNotEmpty() -> if (updates.size == 1) "1 update" else "${updates.size} updates"
-                            installed.isNotEmpty() -> "Up to date"
-                            else -> if (rows.size == 1) "1 app" else "${rows.size} apps"
+                            checking -> "正在检查…"
+                            empty -> "暂无应用"
+                            updates.isNotEmpty() -> "${updates.size} 个可用更新"
+                            installed.isNotEmpty() -> "全部已是最新"
+                            else -> "${rows.size} 个应用"
                         },
                         // Pull to refresh is only a gesture: TalkBack and Switch Access get the same check as an action.
                         modifier = Modifier.semantics {
                             if (!checking) customActions = listOf(
-                                CustomAccessibilityAction("Check for updates") { whenOnline { app.scope.launch { app.library.checkAll() } }; true },
+                                CustomAccessibilityAction("检查更新") { whenOnline { app.scope.launch { app.library.checkAll() } }; true },
                             )
                         },
                     )
                 },
                 actions = {
-                    IconButton(onClick = { nav.go(Route.Settings) }) { Icon(Icons.Settings, contentDescription = "Settings") }
+                    IconButton(onClick = { nav.go(Route.Settings) }) { Icon(Icons.Settings, contentDescription = "设置") }
                 },
                 scrollBehavior = bar,
             )
@@ -186,8 +186,8 @@ fun HomeScreen(nav: Navigator) {
                     onClick = { adding = true },
                     expanded = atTop,
                     // The button clears the semantics of its text: the icon carries the name for TalkBack.
-                    icon = { Icon(Icons.Add, contentDescription = "Add app") },
-                    text = { Text("Add app") },
+                    icon = { Icon(Icons.Add, contentDescription = "添加应用") },
+                    text = { Text("添加应用") },
                 )
             }
         },
@@ -218,7 +218,7 @@ fun HomeScreen(nav: Navigator) {
                         }
                     }
                     if (!canInstall) item(key = "permission") { InstallPermission(context) }
-                    section("Updates", updates, nav) {
+                    section("可用更新", updates, nav) {
                         if (updates.any { it.task == null }) {
                             TextButton(onClick = {
                                 whenOnline {
@@ -226,11 +226,11 @@ fun HomeScreen(nav: Navigator) {
                                     // Fonte last: its install ends this process.
                                     updates.sortedBy { Library.isSelf(it.app) }.forEach { app.installer.start(it.app.id) }
                                 }
-                            }) { Text("Update all") }
+                            }) { Text("全部更新") }
                         }
                     }
-                    section("Installed", installed, nav)
-                    section("Not installed", missing, nav)
+                    section("已安装", installed, nav)
+                    section("未安装", missing, nav)
                 }
             }
         }
@@ -252,7 +252,7 @@ fun HomeScreen(nav: Navigator) {
                         // Not installed: the row goes to the end of the list. Its page shows the version and the Install button.
                         nav.go(Route.Detail(added.id))
                     } else {
-                        snackbar.showSnackbar("Added ${added.name}")
+                        snackbar.showSnackbar("已添加 ${added.name}")
                     }
                 }
             },
@@ -288,7 +288,7 @@ private fun AppItem(row: Row, index: Int, count: Int, onOpen: () -> Unit, modifi
         row.update && installed != null && latest != null -> "${installed.versionName} → ${latest.version}"
         installed != null -> installed.versionName
         latest != null -> latest.version
-        else -> "Not checked yet"
+        else -> "尚未检查"
     }
     val failed = task == null && app.problem != null
     GroupItem(index, count, modifier, onClick = onOpen) {
@@ -304,9 +304,9 @@ private fun AppItem(row: Row, index: Int, count: Int, onOpen: () -> Unit, modifi
             when {
                 // A wait for install constraints does not block a manual update (Review CRITIC-3).
                 task != null && task !is Installer.Task.Waiting -> TaskIndicator(task)
-                row.update -> FilledTonalButton(onClick = { haptic.confirm(); context.app.installer.start(app.id) }, shapes = ButtonDefaults.shapes()) { Text("Update") }
+                row.update -> FilledTonalButton(onClick = { haptic.confirm(); context.app.installer.start(app.id) }, shapes = ButtonDefaults.shapes()) { Text("更新") }
                 installed == null && latest != null ->
-                    OutlinedButton(onClick = { haptic.confirm(); context.app.installer.start(app.id) }, shapes = ButtonDefaults.shapes()) { Text("Install") }
+                    OutlinedButton(onClick = { haptic.confirm(); context.app.installer.start(app.id) }, shapes = ButtonDefaults.shapes()) { Text("安装") }
             }
         }
     }
@@ -316,10 +316,10 @@ private fun AppItem(row: Row, index: Int, count: Int, onOpen: () -> Unit, modifi
 private fun InstallPermission(context: Context) {
     GroupItem(0, 1, Modifier.padding(top = 8.dp)) {
         Column(Modifier.padding(20.dp)) {
-            Text("Allow Fonte to install apps", style = MaterialTheme.typography.titleMedium)
+            Text("允许 Fonte 安装应用", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Android needs your consent once. Without it, Fonte can check for updates but not install them.",
+                "需要您授权一次“安装未知应用”权限。未授权时，Fonte 仅能检查更新，无法执行安装。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -329,7 +329,7 @@ private fun InstallPermission(context: Context) {
                     runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))) }
                 },
                 shapes = ButtonDefaults.shapes(),
-            ) { Text("Allow") }
+            ) { Text("去授权") }
         }
     }
 }
@@ -348,10 +348,10 @@ private fun Empty(onAdd: () -> Unit, onImport: () -> Unit, modifier: Modifier = 
             Icon(Icons.Download, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(44.dp))
         }
         Spacer(Modifier.height(28.dp))
-        Text("No apps yet", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Text("还没有添加任何应用", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Add apps from GitHub, GitLab, Codeberg, Forgejo, F-Droid, IzzyOnDroid or other F-Droid repos. Fonte keeps them up to date.",
+            "从 GitHub、GitLab、Codeberg、Forgejo、F-Droid、IzzyOnDroid 或其他 F-Droid 仓库添加应用，Fonte 会帮您保持最新。",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -360,11 +360,11 @@ private fun Empty(onAdd: () -> Unit, onImport: () -> Unit, modifier: Modifier = 
         Button(onClick = onAdd, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(56.dp)) {
             Icon(Icons.Add, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("Add app")
+            Text("添加应用")
         }
         Spacer(Modifier.height(12.dp))
         OutlinedButton(onClick = onImport, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(56.dp)) {
-            Text("Import from Obtainium")
+            Text("从 Obtainium 导入")
         }
     }
 }

@@ -66,7 +66,7 @@ class RepoIndex(http: Lazy<Http>, private val dir: File) {
 
     private suspend fun fetchEntry(address: String, cert: String, label: String): Index {
         val r = http.get("$address/entry.jar", maxBytes = MAX_JAR)
-        if (r.code != 200) throw IOException("$label index: HTTP ${r.code}")
+        if (r.code != 200) throw IOException("$label 索引：HTTP ${r.code}")
         dir.mkdirs()
         // A file for each call: the checks of one repo run at the same time.
         val jar = File.createTempFile("entry", ".jar", dir)
@@ -74,7 +74,7 @@ class RepoIndex(http: Lazy<Http>, private val dir: File) {
             jar.writeBytes(r.body)
             readEntry(jar, cert)
         } catch (e: SecurityException) {
-            throw IOException("Refused: the $label index has a bad signature", e)
+            throw IOException("已拒绝：$label 索引签名无效", e)
         } finally {
             jar.delete()
         }
@@ -100,9 +100,9 @@ class RepoIndex(http: Lazy<Http>, private val dir: File) {
                 }
                 if (d.size != index.size || d.sha256 != index.sha256) {
                     part.delete()
-                    throw IOException("Refused: the $label index does not match its signature")
+                    throw IOException("已拒绝：$label 索引与其签名不匹配")
                 }
-                if (!part.renameTo(file)) throw IOException("Could not keep the $label index")
+                if (!part.renameTo(file)) throw IOException("无法保存 $label 索引")
             }
             parse(file)
         }
@@ -138,10 +138,10 @@ class RepoIndex(http: Lazy<Http>, private val dir: File) {
          * [SecurityException] while it is read.
          */
         fun readEntry(jar: File, cert: String): Index = JarFile(jar, true).use { j ->
-            val e = j.getJarEntry("entry.json") ?: throw IOException("No entry.json in entry.jar")
+            val e = j.getJarEntry("entry.json") ?: throw IOException("entry.jar 中缺少 entry.json")
             // A read to the end of the entry, so that the signature is checked; one byte more shows an entry that is too large.
             val bytes = j.getInputStream(e).use { it.readNBytes(MAX_ENTRY + 1) }
-            if (bytes.size > MAX_ENTRY) throw IOException("entry.json is too large")
+            if (bytes.size > MAX_ENTRY) throw IOException("entry.json 体积过大")
             // Known only after the whole entry is read; null when the entry is not signed.
             // Exactly one signer with a path of one certificate, as the F-Droid client requires: the platform builds
             // a path only from the names in the certificates, so a forged path can carry the repo certificate (review INSTALL-1).
@@ -151,7 +151,7 @@ class RepoIndex(http: Lazy<Http>, private val dir: File) {
             val o = JSONObject(bytes.decodeToString()).getJSONObject("index")
             val index = Index(o.getString("name"), o.getString("sha256").lowercase(), o.getLong("size"))
             if (!NAME.matches(index.name) || !SHA256.matches(index.sha256) || index.size !in 1..MAX_INDEX) {
-                throw IOException("entry.jar names no valid index")
+                throw IOException("entry.jar 未指向有效的索引")
             }
             index
         }
@@ -233,11 +233,11 @@ class RepoIndex(http: Lazy<Http>, private val dir: File) {
             return if (code > 0 && APK.matches(path) && SHA256.matches(sha256)) Version(name, code, path, sha256, size, added, abis, beta, minSdk) else null
         }
 
-        /** A localized text: en-US, then en, then the first one. */
+        /** A localized text: zh-CN, zh-Hans, zh, en-US, then en, then the first one. */
         private fun JsonReader.localized(): String? {
             val texts = HashMap<String, String>()
             fields { lang -> texts[lang] = nextString() }
-            return texts["en-US"] ?: texts["en"] ?: texts.values.firstOrNull()
+            return texts["zh-CN"] ?: texts["zh-Hans"] ?: texts["zh"] ?: texts["en-US"] ?: texts["en"] ?: texts.values.firstOrNull()
         }
 
         private fun JsonReader.strings(): List<String> {

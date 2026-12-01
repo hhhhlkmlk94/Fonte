@@ -62,7 +62,7 @@ fun HapticFeedback.confirm() = performHapticFeedback(HapticFeedbackType.Confirm)
 fun Bar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     TopAppBar(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.Back, contentDescription = "Back") } },
+        navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.Back, contentDescription = "返回") } },
         actions = actions,
     )
 }
@@ -214,17 +214,17 @@ fun TaskIndicator(task: Installer.Task, size: Dp = 36.dp) {
 
 fun taskText(context: Context, task: Installer.Task): String = when (task) {
     is Installer.Task.Downloading ->
-        if (task.total > 0) "Downloading ${(task.done * 100 / task.total).coerceIn(0, 100)}% of ${size(context, task.total)}"
-        else "Downloading ${size(context, task.done)}"
+        if (task.total > 0) "正在下载 ${(task.done * 100 / task.total).coerceIn(0, 100)}%（共 ${size(context, task.total)}）"
+        else "正在下载 ${size(context, task.done)}"
     is Installer.Task.Checking ->
-        if (task.total > 0) "Checking the ${task.repo} index ${(task.done * 100 / task.total).coerceIn(0, 100)}%"
-        else "Checking the ${task.repo} index"
-    Installer.Task.Installing -> "Installing…"
-    Installer.Task.Waiting -> "Installs when the app is not in use"
+        if (task.total > 0) "正在检查 ${task.repo} 索引 ${(task.done * 100 / task.total).coerceIn(0, 100)}%"
+        else "正在检查 ${task.repo} 索引"
+    Installer.Task.Installing -> "正在安装…"
+    Installer.Task.Waiting -> "将在应用未使用时安装"
 }
 
 /** The text under an APK name filter that [app.fonte.source.Apks.usable] refuses. */
-const val FILTER_ERROR = "Not a regular expression that Fonte can use"
+const val FILTER_ERROR = "这不是 Fonte 可用的正则表达式"
 
 fun size(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes)
 

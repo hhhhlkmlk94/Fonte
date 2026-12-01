@@ -59,8 +59,8 @@ object GitHub : SourceApi {
     private fun fail(r: Http.Response, token: String?, now: Long): Nothing = when (r.code) {
         // GitHub answers 404, not 403, for a private repository that the request may not read.
         404 -> throw IOException(
-            if (token == null) "Not found on GitHub. A private repository needs a token in Settings."
-            else "Not found on GitHub. For a private repository, the token needs read access to Contents.",
+            if (token == null) "在 GitHub 上未找到。访问私有仓库需要在设置中配置令牌。"
+            else "在 GitHub 上未找到。对于私有仓库，令牌需要具有 Contents 的只读权限。",
         )
         403, 429 -> if (r.header("x-ratelimit-remaining") == "0" || r.header("retry-after") != null) {
             blockedFor = token
@@ -112,6 +112,6 @@ object GitHub : SourceApi {
     }
 
     private fun limitError(until: Long) = IOException(
-        "GitHub limit reached until ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(until))}. A token in Settings raises it.",
+        "已达到 GitHub 请求限制（将在 ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(until))} 后恢复）。可在设置中添加令牌以提升限额。",
     )
 }

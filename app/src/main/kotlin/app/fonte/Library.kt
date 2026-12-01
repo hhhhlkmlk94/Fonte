@@ -78,7 +78,7 @@ class Library(private val store: Store, private val packages: Packages, private 
             throw e
         } catch (e: Exception) {
             Log.d(TAG, "Check ${app.id} failed", e)
-            store.updateApp(id) { it.copy(checkedAt = now, error = userText(e, "Check failed")) }
+            store.updateApp(id) { it.copy(checkedAt = now, error = userText(e, "检查失败")) }
         }
     }
 
@@ -103,7 +103,7 @@ class Library(private val store: Store, private val packages: Packages, private 
             return@withContext apps.singleOrNull()?.let { add(it.link, prerelease, filter, it.name) } ?: Added.Choose(apps)
         }
         val source = Sources.resolve(link, ctx)
-        store.app(source.id)?.let { throw IOException("${it.name} is in the list already") }
+        store.app(source.id)?.let { throw IOException("${it.name} 已在列表中") }
         val draft = newApp(source, null, name, prerelease, filter, true, null)
         val found = Sources.check(draft, ctx) as? Check.Found
         val release = found?.release ?: throw IOException(NO_APK)
@@ -118,7 +118,7 @@ class Library(private val store: Store, private val packages: Packages, private 
         // A key that is no package name gives a link that names no app: add() would call itself until the stack
         // overflows (review T-H1).
         val apps = ctx.index.read(repo.address, index, repo.host) { RepoIndex.apps(it) }.filterKeys(Links::isPackageName)
-        if (apps.isEmpty()) throw IOException("This repo has no apps")
+        if (apps.isEmpty()) throw IOException("此仓库中没有应用")
         return apps.map { (pkg, name) -> Choice(repo.source(pkg).webUrl, name, pkg) }.sortedBy { it.name.lowercase() }
     }
 
@@ -133,10 +133,10 @@ class Library(private val store: Store, private val packages: Packages, private 
         val entries = try {
             Transfer.parse(text)
         } catch (e: Exception) {
-            throw IOException("Not an Obtainium or Fonte export", e)
+            throw IOException("不是有效的 Obtainium 或 Fonte 导出文件", e)
         }
         // Review STORAGE-1: a bounded list, and a dedupe that is O(1) for each entry.
-        if (entries.size > MAX_IMPORT_APPS) throw IOException("More than $MAX_IMPORT_APPS apps in this file")
+        if (entries.size > MAX_IMPORT_APPS) throw IOException("此文件中的应用数量超过了 $MAX_IMPORT_APPS 个上限")
         val seen = HashSet<String>()
         for (a in store.apps) {
             seen += a.id
@@ -224,7 +224,7 @@ class Library(private val store: Store, private val packages: Packages, private 
     companion object {
         private const val TAG = "FonteLibrary"
         private const val PARALLEL = 8
-        const val NO_APK = "No APK for this device in the recent releases"
+        const val NO_APK = "最近的版本中没有适用于此设备的 APK"
         private const val GITHUB_FRESH_MS = 3600_000L
         private const val MAX_TEXT = 200
         private const val MAX_IMPORT_APPS = 1000
@@ -249,7 +249,7 @@ class Library(private val store: Store, private val packages: Packages, private 
             app.installError.takeIf { latest != null && latest.tag == app.refusedTag }
 
         /** Where Fonte publishes its releases, and the package of the release build. */
-        val SELF = Source(SourceKind.GitHub, "github.com", "Turtlecute33/Fonte")
+        val SELF = Source(SourceKind.GitHub, "github.com", "hhhhlkmlk94/Fonte")
         const val SELF_PACKAGE = "app.fonte"
 
         fun isSelf(app: TrackedApp) = app.id == SELF.id
@@ -259,7 +259,7 @@ class Library(private val store: Store, private val packages: Packages, private 
          * (org.json puts the whole input in its message), or [fallback].
          */
         fun userText(e: Throwable, fallback: String): String =
-            if (e is JSONException) "The source sent an answer that Fonte cannot read"
+            if (e is JSONException) "来源返回了 Fonte 无法解析的内容"
             else e.message?.takeIf { it.isNotBlank() }?.take(MAX_TEXT) ?: fallback
 
         /** Repository name, or for F-Droid packages the last part of the package name ("org.schabi.newpipe" → "Newpipe"). */

@@ -23,19 +23,19 @@ class Notifier(private val context: Context) {
     fun setUp() {
         nm.createNotificationChannels(
             listOf(
-                NotificationChannel(UPDATES, "Available updates", NotificationManager.IMPORTANCE_LOW),
-                NotificationChannel(PROMPTS, "Install requests", NotificationManager.IMPORTANCE_DEFAULT),
-                NotificationChannel(INSTALLED, "Installed updates", NotificationManager.IMPORTANCE_MIN),
-                NotificationChannel(DOWNLOADS, "Downloads", NotificationManager.IMPORTANCE_LOW),
-                NotificationChannel(TOKEN, "GitHub token", NotificationManager.IMPORTANCE_LOW),
+                NotificationChannel(UPDATES, "可用更新", NotificationManager.IMPORTANCE_LOW),
+                NotificationChannel(PROMPTS, "安装请求", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(INSTALLED, "已安装的更新", NotificationManager.IMPORTANCE_MIN),
+                NotificationChannel(DOWNLOADS, "下载", NotificationManager.IMPORTANCE_LOW),
+                NotificationChannel(TOKEN, "GitHub 令牌", NotificationManager.IMPORTANCE_LOW),
             ),
         )
     }
 
     fun updatesAvailable(names: List<String>) {
         if (names.isEmpty()) return nm.cancel(TAG_UPDATES, 0)
-        val title = if (names.size == 1) "Update for ${names[0]}" else "${names.size} updates"
-        val text = names.joinToString(", ")
+        val title = if (names.size == 1) "${names[0]} 有可用更新" else "${names.size} 个应用有可用更新"
+        val text = names.joinToString("、")
         // The big text shows a list of names that is longer than one line.
         post(TAG_UPDATES, 0, builder(UPDATES).setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(openApp()))
     }
@@ -51,8 +51,8 @@ class Notifier(private val context: Context) {
         post(
             TAG_TOKEN,
             0,
-            builder(TOKEN).setContentTitle("GitHub refused the token")
-                .setContentText("Checks go on without it, at 60 requests an hour. Replace it in Settings.")
+            builder(TOKEN).setContentTitle("GitHub 已拒绝当前令牌")
+                .setContentText("将继续以无令牌模式检查更新（每小时限 60 次请求）。请在设置中更换令牌。")
                 .setContentIntent(openApp()).setAutoCancel(true),
         )
     }
@@ -65,14 +65,14 @@ class Notifier(private val context: Context) {
             prompt.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        post(TAG_PROMPT, sessionId, builder(PROMPTS).setContentTitle("Tap to install $name").setContentIntent(tap).setAutoCancel(true))
+        post(TAG_PROMPT, sessionId, builder(PROMPTS).setContentTitle("轻触以安装 $name").setContentIntent(tap).setAutoCancel(true))
     }
 
     fun cancelConfirm(sessionId: Int) = nm.cancel(TAG_PROMPT, sessionId)
 
     fun installed(name: String, version: String?) {
         val text = if (version.isNullOrEmpty()) name else "$name $version"
-        post(TAG_INSTALLED, name.hashCode(), builder(INSTALLED).setContentTitle("Updated").setContentText(text).setContentIntent(openApp()).setAutoCancel(true))
+        post(TAG_INSTALLED, name.hashCode(), builder(INSTALLED).setContentTitle("已更新").setContentText(text).setContentIntent(openApp()).setAutoCancel(true))
     }
 
     /** The progress of an install that the user started, for [DownloadJob]. */
@@ -80,12 +80,12 @@ class Notifier(private val context: Context) {
         val d = task as? Installer.Task.Progress
         val percent = if (d != null && d.total > 0) (d.done * 100 / d.total).toInt().coerceIn(0, 100) else -1
         val text = when {
-            task == Installer.Task.Installing -> "Installing"
-            task is Installer.Task.Checking -> "Checking the ${task.repo} index"
-            percent >= 0 -> "Downloading $percent%"
-            else -> "Downloading"
+            task == Installer.Task.Installing -> "正在安装"
+            task is Installer.Task.Checking -> "正在检查 ${task.repo} 索引"
+            percent >= 0 -> "正在下载 $percent%"
+            else -> "正在下载"
         }
-        return builder(DOWNLOADS).setContentTitle(name ?: "Download").setContentText(text)
+        return builder(DOWNLOADS).setContentTitle(name ?: "下载").setContentText(text)
             .setProgress(100, percent.coerceAtLeast(0), percent < 0)
             .setCategory(Notification.CATEGORY_PROGRESS).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(openApp())
             .build()

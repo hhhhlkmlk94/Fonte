@@ -34,7 +34,7 @@ class GateTest {
 
     @Test fun refusesAnotherPackageBeforeAnyOtherGate() = runTest {
         val d = Gate.decide(app(SourceKind.FDroid), archive(pkg = "org.example.evil"), null, noIndex)
-        assertEquals(Decision.Refuse("The APK is org.example.evil, not org.example.app"), d)
+        assertEquals(Decision.Refuse("此 APK 为 org.example.evil，而非 org.example.app"), d)
     }
 
     @Test fun refusesAnotherKey() = runTest {
@@ -55,7 +55,7 @@ class GateTest {
         for (kind in listOf(SourceKind.FDroid, SourceKind.Izzy)) {
             val refused = Gate.decide(app(kind), archive(), null) { setOf(other) }
             assertIs<Decision.Refuse>(refused)
-            assertTrue("signed ${kind.label} index" in refused.reason)
+            assertTrue("已签名的 ${kind.label} 索引" in refused.reason)
             assertEquals(Decision.Install(old), Gate.decide(app(kind), archive(), null) { setOf(other, file) })
         }
     }
